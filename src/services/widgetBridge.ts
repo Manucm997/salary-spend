@@ -2,9 +2,10 @@ import { Capacitor } from '@capacitor/core';
 import { WidgetBridgePlugin } from 'capacitor-widget-bridge';
 
 export interface WidgetSummary {
-  remainingSalary: string;
-  lastAmount: string;
-  spentFor: string;
+  safeToSpend: string;
+  vaultReserve: string;
+  transferredOut: string;
+  lastSpend: string;
   updatedAt: string;
 }
 

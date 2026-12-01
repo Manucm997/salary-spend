@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.RemoteViews
 import org.json.JSONObject
 
@@ -23,6 +24,7 @@ class SalaryWidget : AppWidgetProvider() {
     companion object {
         private const val PREFS_GROUP = "group.com.example.salaryspend"
         private const val DATA_KEY = "salary_widget_data"
+        private const val ADD_EXPENSE_DEEP_LINK = "salaryspend://add-expense"
 
         fun updateAppWidget(
             context: Context,
@@ -32,49 +34,66 @@ class SalaryWidget : AppWidgetProvider() {
             val prefs = context.getSharedPreferences(PREFS_GROUP, Context.MODE_PRIVATE)
             val rawJson = prefs.getString(DATA_KEY, null)
 
-            var remainingSalary = "₹50,000"
-            var lastSpendText = "No spends yet"
+            var safeToSpend = "₹50,000"
+            var vaultReserve = "₹0"
+            var transferredOut = "₹0"
+            var lastSpend = "No spends yet"
             var updatedAt = "--:--"
 
             if (!rawJson.isNullOrBlank()) {
                 try {
                     val json = JSONObject(rawJson)
-                    val remaining = json.optString("remainingSalary", "").trim()
-                    val lastAmount = json.optString("lastAmount", "").trim()
-                    val spentFor = json.optString("spentFor", "").trim()
+                    val safe = json.optString("safeToSpend", "").trim()
+                    val vault = json.optString("vaultReserve", "").trim()
+                    val moved = json.optString("transferredOut", "").trim()
+                    val last = json.optString("lastSpend", "").trim()
                     val time = json.optString("updatedAt", "").trim()
 
-                    if (remaining.isNotEmpty()) {
-                        remainingSalary = remaining
-                    }
-                    if (time.isNotEmpty()) {
-                        updatedAt = time
-                    }
-                    if (lastAmount.isNotEmpty() && spentFor.isNotEmpty() && spentFor != "No expenses yet") {
-                        lastSpendText = "Last: $lastAmount ($spentFor)"
-                    } else if (spentFor.isNotEmpty()) {
-                        lastSpendText = spentFor
-                    }
+                    if (safe.isNotEmpty()) safeToSpend = safe
+                    if (vault.isNotEmpty()) vaultReserve = vault
+                    if (moved.isNotEmpty()) transferredOut = moved
+                    if (last.isNotEmpty()) lastSpend = last
+                    if (time.isNotEmpty()) updatedAt = time
                 } catch (_: Exception) {
                     // Fallback to defaults if widget JSON cannot be parsed
                 }
             }
 
             val views = RemoteViews(context.packageName, R.layout.salary_widget)
-            views.setTextViewText(R.id.widget_remaining, remainingSalary)
-            views.setTextViewText(R.id.widget_last_spend, lastSpendText)
+            views.setTextViewText(R.id.widget_safe_to_spend, safeToSpend)
+            views.setTextViewText(R.id.widget_vault, "Vault: $vaultReserve")
+            views.setTextViewText(R.id.widget_transferred, "Moved: $transferredOut")
+            views.setTextViewText(R.id.widget_last_spend, lastSpend)
             views.setTextViewText(R.id.widget_time, updatedAt)
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
-            val pendingIntent = PendingIntent.getActivity(
+            val openAppPendingIntent = PendingIntent.getActivity(
                 context,
                 0,
                 launchIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+            views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
+
+            val addExpenseIntent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse(ADD_EXPENSE_DEEP_LINK),
+                context,
+                MainActivity::class.java
+            ).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            val addExpensePendingIntent = PendingIntent.getActivity(
+                context,
+                1,
+                addExpenseIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_add_btn, addExpensePendingIntent)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
